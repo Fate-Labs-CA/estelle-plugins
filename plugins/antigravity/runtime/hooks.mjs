@@ -259,8 +259,15 @@ async function answerEvent({ host, port, n, payload, stateDir, request, captureO
     await deferSession(n, stateDir);
     return null;
   }
-  // PreInvocation can fire again inside one turn; one prompt gets one recall and one capture pass.
-  if (host === 'antigravity' && n.event === 'UserPromptSubmit' && !await freshInvocation(stateDir, n)) return defaultOutput();
+  // PreInvocation can fire again inside one turn (before every model call after tool calls). Skip duplicate recall/capture,
+  // but still deliver throttled mid-task mail and Room messages because Antigravity's PostToolUse accepts only `{}`.
+  if (host === 'antigravity' && n.event === 'UserPromptSubmit' && !await freshInvocation(stateDir, n)) {
+    if (!captureOnly && MAILBOX_HOSTS.has(host)) {
+      const delivered = await runAction('mailbox', n, stateDir, () => pullAtBoundary(n, stateDir, request, 'tool'));
+      if (delivered?.text) return port.formatContext(delivered.text, n.event) ?? defaultOutput();
+    }
+    return defaultOutput();
+  }
   if (host === 'kimi' && port.getTranscriptPath) n.transcriptPath = await port.getTranscriptPath(n);
   const streamPayload = { ...payload, session_id: n.sessionId, cwd: n.cwd,
     hook_event_name: n.event, transcript_path: n.transcriptPath || null };
@@ -299,7 +306,10 @@ async function answerEvent({ host, port, n, payload, stateDir, request, captureO
   // What this parent's subagents need it to know (one cheap ask, bounded, silent on failure).
   const watch = !captureOnly && superviseBoundaryFor(host, n.event) && !n.agentId
     ? runAction('supervise', n, stateDir, () => superviseAtBoundary(n, stateDir, request)) : undefined;
+  // Antigravity's PostToolUse accepts only `{}` (never injectSteps), so guard PostToolUse and pull mid-task mail on
+  // PreInvocation (normalized to UserPromptSubmit) instead; other MAILBOX_HOSTS pull at PostToolUse.
   const boundary = !mailbox ? '' : n.event === 'SessionStart' ? 'start'
+    : host === 'antigravity' ? (n.event === 'UserPromptSubmit' ? 'tool' : '')
     : n.event === 'PostToolUse' && !n.agentId ? 'tool' : '';
   const mail = boundary ? runAction('mailbox', n, stateDir, () => pullAtBoundary(n, stateDir, request, boundary)) : undefined;
   // Attach handlers before awaiting recall: other operations can finish while it is in flight.
@@ -334,7 +344,7 @@ async function answerEvent({ host, port, n, payload, stateDir, request, captureO
       return port.formatContext(extra ? `${queued.text}\n\n${extra}` : queued.text, n.event);
     }
   }
-  if (context?.text) return port.formatContext(notice ? `${context.text}\n\n${notice}` : context.text, n.event);
+  if (context?.text) return port.formatContext(extra ? `${context.text}\n\n${extra}` : context.text, n.event);
   if (n.event === 'SessionStart' || n.event === 'SubagentStart') {
     const guidance = n.event === 'SubagentStart' && n.agentId && SUPERVISED_HOSTS.has(host) ? `${START_TEXT}\n\n${SUBAGENT_TEXT}` : START_TEXT;
     return port.formatContext(extra ? `${guidance}\n\n${extra}` : guidance, n.event) ?? defaultOutput();

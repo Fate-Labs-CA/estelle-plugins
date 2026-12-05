@@ -140,6 +140,13 @@ test('the real hook runner answers a Gemini CLI prompt with recall in Gemini CLI
     payload: { ...payload('SessionStart', { source: 'startup' }), cwd: repo }, request });
   assert.match(start.hookSpecificOutput.additionalContext, /estelle_resume/);
   assert.equal(start.hookSpecificOutput.hookEventName, 'SessionStart');
+  // Mid-task live mail arrives at AfterTool (PostToolUse) as additionalContext.
+  const mailReq = async (route, body) => (route === '/session/mail' && body.action === 'deliver' && body.boundary === 'tool'
+    ? { context: '[ESTELLE SESSION MAIL] gemini mid-task ping' } : {});
+  const afterTool = await handleHook({ host: 'gemini-cli', stateDir: join(directory, 'state'),
+    payload: { ...payload('AfterTool', { tool_name: 'read_file', tool_input: {}, tool_response: {} }), cwd: repo }, request: mailReq });
+  assert.equal(afterTool.hookSpecificOutput.hookEventName, 'AfterTool');
+  assert.match(afterTool.hookSpecificOutput.additionalContext, /gemini mid-task ping/);
 });
 
 test('a key written by write_file is warned about on BeforeTool, in systemMessage, and the write is never blocked', async t => {

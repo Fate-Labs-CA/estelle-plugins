@@ -1,5 +1,5 @@
 {
-  "source": "base: namespace_toolset() in Fate-Labs-CA/estelle at 6ad96c1f2 (2026-11-19, Fate-Labs-CA/estelle#2073), 45 base tools. gated: added per account from entitlements, read from a live tools/list on 2026-11-04.",
+  "source": "base: namespace_toolset() in Fate-Labs-CA/estelle at c99d46cbf8ec (2026-12-05, Fate-Labs-CA/estelle#2302/#2303), 49 base tools. gated: added per account from entitlements, read from a live tools/list.",
   "base": [
     "blast_radius",
     "chokepoints",
@@ -12,6 +12,7 @@
     "estelle_docs",
     "estelle_explore",
     "estelle_export",
+    "estelle_factory_map",
     "estelle_govern",
     "estelle_grep",
     "estelle_handoff",
@@ -21,7 +22,9 @@
     "estelle_intake",
     "estelle_job",
     "estelle_launch_agent",
+    "estelle_live_scan",
     "estelle_move",
+    "estelle_optimize_ai_calls",
     "estelle_plan",
     "estelle_plate",
     "estelle_plate_read",
@@ -43,6 +46,7 @@
     "locate",
     "ontology_change",
     "refactor_order",
+    "search_memory",
     "session_message",
     "subsystems",
     "verify"

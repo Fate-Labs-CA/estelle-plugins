@@ -10,10 +10,10 @@ export const mutatingTool = name => FILE_WRITES.has(toolBaseName(name));
 export const FILE_WRITE_MATCHER = `(^|[.:])(${[...FILE_WRITES].join('|')})$`;
 
 // Text being removed is not being written, and warning about it would nag someone deleting a leaked key.
-const REMOVED_FIELDS = new Set(['old_string', 'old_str', 'oldText', 'old_text']);
+const REMOVED_FIELDS = new Set(['old_string', 'old_str', 'oldText', 'old_text', 'Target', 'TargetContent']);
 const PATCH_START = /^\s*\*\*\* Begin Patch\b/;
 const addedPatchLines = patch => patch.split(/\r?\n/).filter(line => /^(?:\+|\*\*\* (?:Add|Update|Move|Delete))/.test(line)).join('\n');
-const FILE_FIELDS = ['file_path', 'filePath', 'path', 'target_file', 'notebook_path', 'filename', 'file', 'TargetFile'];
+const FILE_FIELDS = ['file_path', 'filePath', 'path', 'Path', 'target_file', 'notebook_path', 'filename', 'file', 'TargetFile'];
 const PATCH_FILE = /^\*\*\* (?:Add|Update) File: (.+)$/m;
 const MAX_FILE_CHARS = 200;
 

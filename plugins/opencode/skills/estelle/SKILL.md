@@ -34,6 +34,7 @@ calling it. If you are unsure whether Estelle can do something, call `estelle_do
 | Message another live session | `session_message` |
 | Share a task across sessions; Rooms | `estelle_room` |
 | What do our docs, specs or policies say about X; anything the team uploaded to Intake | `estelle_intake` with `action: "search"` and their question; cite each passage's `cite_as`. `action: "read"` opens a page |
+| Inspect a repo's Factory Map, block proof status, handlers, or gaps | `estelle_factory_map` with `action: "summary"`, `"block"`, `"gaps"`, or `"validate"` |
 | How do I; what can Estelle do; any Estelle product | `estelle_docs` |
 
 ## Memory
