@@ -36,7 +36,8 @@ const textOf = result => (typeof result?.context === 'string' ? result.context.s
 export async function sessionIdentity(n, request) {
   const own = n.event === 'SubagentStart' ? subagentIdentity(n) : '';
   const result = await request('/session/mail', { action: 'identity', session_id: own || timelineIdentity(n.host, n.sessionId) });
-  return { text: textOf(result) };
+  // `session_id` / `session_token` ride along for session-tag.mjs (Estelle Insights). An older server sends no token field.
+  return { text: textOf(result), session_id: result?.session_id, session_token: result?.session_token };
 }
 
 /** Pending mail and room entries at a boundary ('start' or 'tool'). A tool pull is throttled per session. */
