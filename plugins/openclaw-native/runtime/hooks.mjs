@@ -14,6 +14,7 @@ import { mutatingTool, writeWarning } from './write-warning.mjs';
 import { beginContext, saveContext, takeContext } from './queued-context.mjs';
 import { updateNotice } from './update-check.mjs';
 import { freshInvocation } from './antigravity-turn.mjs';
+import { forgetTag, rememberTag, taggedInput, withTag } from './session-tag.mjs';
 import { MAILBOX_HOSTS, pullAtBoundary, sessionIdentity } from './mailbox.mjs';
 import { SUBAGENT_TEXT, SUPERVISED_HOSTS, superviseBoundaryFor, subagentIdentity, subagentTask, superviseAtBoundary } from './supervise.mjs';
 
@@ -185,7 +186,9 @@ export async function handleHook({ host, payload, stateDir, request, update, cap
   const notice = update_ || signIn ? Promise.resolve(update_).then(line => [line, signIn].filter(Boolean).join('\n') || null) : null;
   const output = await answerEvent({ host, port, n, payload, stateDir, request, captureOnly, notice });
   const shown = withUpdateNotice(host, output, await notice);
-  return found ? withWarning(host, shown, found.warning) : shown;
+  const answered = found ? withWarning(host, shown, found.warning) : shown;
+  // Estelle Insights: an Estelle tool call carries this session's verified identity (session-tag.mjs). Never a decision.
+  return withTag(answered, await taggedInput(stateDir, n).catch(() => null));
 }
 
 /** How a person starts the one sign-in on this host. Codex has no plugin commands, so its command is a skill. */
@@ -256,6 +259,7 @@ async function answerEvent({ host, port, n, payload, stateDir, request, captureO
     contextRequest = await beginContext(grokContextPath, n.turnId);
   }
   if (n.event === 'SessionEnd' || n.event === 'Interrupt') {
+    if (n.event === 'SessionEnd') await forgetTag(stateDir, n);
     await deferSession(n, stateDir);
     return null;
   }
@@ -307,6 +311,8 @@ async function answerEvent({ host, port, n, payload, stateDir, request, captureO
   const context = recalling ? await recalling : undefined;
   await completedActions;
   const [own, delivered, watched, memory] = await Promise.all([identity, mail, watch, inherited]);
+  // Estelle Insights: keep this session's identity so its Estelle tool calls can be tagged at PreToolUse (session-tag.mjs).
+  if (own && !own.failed) await rememberTag(stateDir, n, own).catch(() => false);
   const notice = watched?.text || '';
   const updateLine = updatePending && !UI_NOTICE_HOSTS.has(host) ? await updatePending : null;
   const extra = [own?.text, delivered?.text, memory?.text, ...(n.event === 'Stop' ? [] : [notice]),
