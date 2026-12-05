@@ -45,6 +45,9 @@ test('Antigravity hook payloads normalize under the antigravity host; PreInvocat
   assert.equal(prompt.invocation, 3);
   assert.equal(normalize(payload('PreToolUse', { toolCall: { name: 'write_to_file', args: {} } })).toolName, 'Write');
   assert.equal(normalize(payload('PreToolUse', { toolCall: { name: 'replace_file_content', args: {} } })).toolName, 'Edit');
+  assert.equal(normalize(payload('PreToolUse', { toolCall: { name: 'write_file', args: {} } })).toolName, 'Write');
+  assert.equal(normalize(payload('PreToolUse', { toolCall: { name: 'edit_file', args: {} } })).toolName, 'Edit');
+  assert.equal(normalize({ hookEventName: 'Stop', conversationId: SESSION, cwd: '/tmp/agy-cli' }).cwd, '/tmp/agy-cli');
   assert.equal(normalize(payload('PostToolUse', { ...tool, error: 'boom' })).toolResponse.is_error, true);
   assert.equal(normalize(payload('PostToolUse', tool)).toolResponse, null);
   for (const bad of [payload('Nope'), payload('PreToolUse'), { ...payload('Stop'), conversationId: '' },
@@ -119,8 +122,40 @@ test('the write warning rides a PreToolUse decision that leaves permissions alon
   assert.equal(warned.decision, 'allow');
   assert.match(warned.reason, /^Estelle warning: .*a\.txt/);
   assert.doesNotMatch(JSON.stringify(warned), new RegExp(key));
+  // Antigravity CLI edit_file uses Path / Target / Replacement: removing a key in Target stays quiet, adding one in Replacement warns with Path.
+  const removing = await handleHook({ host: 'antigravity', stateDir, request,
+    payload: payload('PreToolUse', { toolCall: { name: 'edit_file', args: { Path: '/tmp/agy-project/b.ts', Target: key, Replacement: '' } } }) });
+  assert.deepEqual(removing, { decision: 'allow' });
+  const cliWarned = await handleHook({ host: 'antigravity', stateDir, request,
+    payload: payload('PreToolUse', { toolCall: { name: 'write_file', args: { Path: '/tmp/agy-project/b.ts', Content: key } } }) });
+  assert.equal(cliWarned.decision, 'allow');
+  assert.match(cliWarned.reason, /^Estelle warning: .*b\.ts/);
   assert.deepEqual(await handleHook({ host: 'antigravity', stateDir, request, payload: payload('PostToolUse', { toolCall: { name: 'run_command', args: {} } }) }), {});
   assert.deepEqual(await handleHook({ host: 'antigravity', stateDir, request, payload: payload('Stop', { fullyIdle: true }) }), {});
+});
+
+test('Antigravity pulls live mail at PreInvocation (including repeat invocations) and never consumes mail at PostToolUse', async t => {
+  const repo = await gitRepo(t);
+  const stateDir = join(await scratch(t), 'state');
+  const mailCalls = [];
+  const request = async (route, body) => {
+    if (route === '/session/mail') {
+      mailCalls.push(body);
+      if (body.action === 'deliver' && body.boundary === 'tool') return { context: '[ESTELLE SESSION MAIL] mid-task ping' };
+    }
+    if (route === '/search') return { recall: 'recalled fact' };
+    return {};
+  };
+  // PostToolUse must NOT pull mail (Antigravity ignores anything except `{}`).
+  assert.deepEqual(await handleHook({ host: 'antigravity', stateDir, request,
+    payload: { ...payload('PostToolUse', { toolCall: { name: 'run_command', args: {} } }), workspacePaths: [repo] } }), {});
+  assert.equal(mailCalls.length, 0, 'PostToolUse must not pull mail on Antigravity');
+  // Fresh PreInvocation gets recall AND live mail together.
+  const first = await handleHook({ host: 'antigravity', stateDir, request,
+    payload: { ...payload('PreInvocation', { invocationNum: 1 }), workspacePaths: [repo], lastUserInput: 'hello' } });
+  const text = first.injectSteps[0].systemMessage.systemMessage;
+  assert.match(text, /recalled fact/);
+  assert.match(text, /mid-task ping/);
 });
 
 test('hook runner reads the event from the command line, as Antigravity stdin does not name it', async t => {

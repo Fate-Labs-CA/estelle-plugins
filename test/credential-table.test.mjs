@@ -84,7 +84,7 @@ const WEAKENINGS = [
   ['runtime/write-warning.mjs', 'if (found) return found;\n    } else', '} else', 'string values unchecked'],
   ['runtime/write-warning.mjs', 'if (found) return found;\n        pending', 'pending', 'object keys unchecked'],
   ['runtime/write-warning.mjs', "/^(?:\\+|\\*\\*\\* (?:Add|Update|Move|Delete))/", '/^$/', 'added patch lines dropped'],
-  ['runtime/write-warning.mjs', "new Set(['old_string', 'old_str', 'oldText', 'old_text'])", "new Set(['old_string', 'new_string', 'edits', 'content', 'command'])", 'written fields skipped'],
+  ['runtime/write-warning.mjs', "new Set(['old_string', 'old_str', 'oldText', 'old_text', 'Target', 'TargetContent'])", "new Set(['old_string', 'new_string', 'edits', 'content', 'command'])", 'written fields skipped'],
 ];
 
 // These restore the old defect. A mutant here means ordinary code would be refused again.

@@ -44,7 +44,7 @@ function mailSpy(recall = '') {
 const mailCalls = spy => spy.calls.filter(call => call.route === '/session/mail');
 
 test('the hosts whose hooks can place text at a tool boundary pull mail there, and the others do not', () => {
-  assert.deepEqual([...MAILBOX_HOSTS].sort(), ['claude-code', 'codex', 'cursor', 'openclaw', 'opencode', 'pi', 'qwen-code']);
+  assert.deepEqual([...MAILBOX_HOSTS].sort(), ['antigravity', 'claude-code', 'codex', 'cursor', 'gemini-cli', 'openclaw', 'opencode', 'pi', 'qwen-code']);
   for (const host of ['grok', 'kimi', 'hermes', 'dsh']) assert.equal(MAILBOX_HOSTS.has(host), false, `${host} has no documented place for it`);
 });
 

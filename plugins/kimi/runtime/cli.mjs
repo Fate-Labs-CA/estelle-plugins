@@ -84,6 +84,10 @@ if (command === 'doctor') {
       const { defaultOutput } = await import('../adapters/cursor.mjs');
       const output = defaultOutput(payload?.hook_event_name);
       if (output) console.log(JSON.stringify(output));
+    } else if (host === 'antigravity') {
+      const { defaultOutput } = await import('../adapters/antigravity.mjs');
+      const output = defaultOutput(payload?.hook_event_name ?? payload?.hookEventName ?? process.argv[4]);
+      if (output) console.log(JSON.stringify(output));
     }
     try {
       const directory = stateDirectory({ ...process.env, ESTELLE_PLUGIN_DATA: undefined });
