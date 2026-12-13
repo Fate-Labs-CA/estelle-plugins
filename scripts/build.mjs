@@ -59,7 +59,7 @@ function nativeHooks(host, variable, events) {
   }]])) };
 }
 emit('plugins/claude/.claude-plugin/plugin.json', { ...manifest, license: 'SEE LICENSE IN LICENSE', author: { name: 'Fate Labs' },
-  repository: 'https://github.com/uqeu/estelle-plugins', hooks: './hooks/hooks.json', mcpServers: './.mcp.json' });
+  repository: 'https://github.com/Fate-Labs-CA/estelle-plugins', hooks: './hooks/hooks.json', mcpServers: './.mcp.json' });
 // The helper prints the plugin's own sign-in, or nothing, in which case Claude Code signs in with its own OAuth as before.
 // Never a pinned header: that disables OAuth, and an unset variable goes out literally.
 emit('plugins/claude/.mcp.json', { mcpServers: { Estelle: { type: 'http', url: server.url,
@@ -130,7 +130,7 @@ emit('plugins/cursor/rules/estelle.mdc', '---\ndescription: Use Estelle tools fo
 // A dsh plugin is an npm-shaped bundle: this manifest and one Cordis patch layer. `dsh plugin --profile <name> add` installs it.
 const DSH_PEERS = ['@deepseek-ai/dsh-llm'];
 emit('plugins/dsh/package.json', { name: 'dsh-plugin-estelle', version, description, license: 'SEE LICENSE IN LICENSE', type: 'module',
-  keywords: ['dsh-plugin'], repository: { type: 'git', url: 'git+https://github.com/uqeu/estelle-plugins.git', directory: 'plugins/dsh' },
+  keywords: ['dsh-plugin'], repository: { type: 'git', url: 'git+https://github.com/Fate-Labs-CA/estelle-plugins.git', directory: 'plugins/dsh' },
   main: 'adapters/dsh-plugin.mjs', exports: { '.': './adapters/dsh-plugin.mjs', './package.json': './package.json' },
   engines: { node: '>=24.9.0', dsh: '>=0.2.1-rc.5 <0.3.0' },
   peerDependencies: Object.fromEntries(DSH_PEERS.map(name => [name, '*'])),

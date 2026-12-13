@@ -299,3 +299,23 @@ test('WIRED: a linked OpenCode child streams under its root as a subagent; UNWIR
   assert.deepEqual(own.map(body => body.session_id), ['opencode-ses_child2']);
   assert.ok(own[0].events.some(e => e.kind === 'customer_message'));
 });
+
+test('OpenCode delivers a SessionStart update notice once instead of repeating it in output.system on every turn', async t => {
+  const stateDir = await scratch(t);
+  const { run } = recorder({
+    'session.created': { additionalContext: 'START and identity\n\nEstelle plugin notice: tell the person this once, in your first reply. Estelle plugin 0.0.15 is behind 0.0.31.' },
+    'chat.message': { additionalContext: 'recalled decision' },
+  });
+  const hooks = createHooks({ directory: CWD, stateDir, run, messagesOf: async () => [] });
+  await hooks.event({ event: { type: 'session.created', properties: { info: { id: 'ses_upd' } } } });
+  const msg1 = { message: { id: 'msg_01' }, parts: [{ type: 'text', text: 'first prompt' }] };
+  await hooks['chat.message']({ sessionID: 'ses_upd', model: { modelID: 'm' } }, msg1);
+  assert.match(msg1.parts[1].text, /Estelle plugin notice:.*behind 0\.0\.31/);
+  assert.match(msg1.parts[1].text, /recalled decision/);
+  const sys1 = { system: [] };
+  await hooks['experimental.chat.system.transform']({ sessionID: 'ses_upd' }, sys1);
+  assert.deepEqual(sys1.system, ['START and identity']);
+  const msg2 = { message: { id: 'msg_02' }, parts: [{ type: 'text', text: 'second prompt' }] };
+  await hooks['chat.message']({ sessionID: 'ses_upd', model: { modelID: 'm' } }, msg2);
+  assert.equal(msg2.parts[1].text, 'recalled decision', 'turn 2 must not repeat the one-shot update notice');
+});

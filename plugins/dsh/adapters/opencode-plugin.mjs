@@ -54,13 +54,30 @@ export function createHooks({ directory, client, env = process.env, run = runHoo
       ...(session?.parent ? { parent_session_id: session.parent } : {}),
       ...(session?.link ? { parent_call_id: session.link.call, root_session_id: session.root, subagent_title: session.link.title } : {}), ...extra };
   };
-  const state = sessionID => sessions.get(sessionID) ?? remember(sessions, sessionID, { parent: null, context: '', written: new Set() });
+  const state = sessionID => sessions.get(sessionID) ?? remember(sessions, sessionID, { parent: null, context: '', notice: '', written: new Set() });
+
+  /** Separate one-shot update notices from durable session guidance/identity so system.transform never repeats them on turn 2+. */
+  function splitNotice(text) {
+    if (!text) return { durable: '', notice: '' };
+    const paragraphs = text.split('\n\n');
+    const durable = [];
+    const notices = [];
+    for (const part of paragraphs) {
+      if (part.startsWith('Estelle plugin notice:')) notices.push(part);
+      else durable.push(part);
+    }
+    return { durable: durable.join('\n\n'), notice: notices.join('\n\n') };
+  }
 
   /** SessionStart once per session this process meets: created here, or resumed from before it loaded. */
   function start(sessionID, event = 'session.seen', parent = null) {
     const session = state(sessionID);
     if (parent) session.parent = parent;
-    session.started ??= run(HOST, envelope(event, sessionID), { env }).then(output => { session.context = contextOf(output); });
+    session.started ??= run(HOST, envelope(event, sessionID), { env }).then(output => {
+      const { durable, notice } = splitNotice(contextOf(output));
+      session.context = durable;
+      session.notice = notice;
+    });
     return session.started;
   }
 
@@ -111,20 +128,26 @@ export function createHooks({ directory, client, env = process.env, run = runHoo
       }
     },
     // The start text is part of the system prompt on every model call, so a compaction never drops this session's identity.
+    // Any one-shot update notice is pushed once and cleared, so later turns do not pay its tokens or repeat it.
     'experimental.chat.system.transform': async (input, output) => {
       if (!input?.sessionID) return;
       await start(input.sessionID);
-      const text = sessions.get(input.sessionID)?.context;
-      if (text) output.system.push(text);
+      const session = sessions.get(input.sessionID);
+      if (session?.context) output.system.push(session.context);
+      if (session?.notice) { output.system.push(session.notice); session.notice = ''; }
     },
     'chat.message': async (input, output) => {
       const sessionID = input?.sessionID;
       if (!sessionID) return;
       await start(sessionID);
-      state(sessionID).pending = true;
+      const session = state(sessionID);
+      session.pending = true;
       await mirror(sessionID, false, { info: { role: 'user', ...output.message }, parts: output.parts ?? [] });
       const prompt = (output.parts ?? []).filter(part => part?.type === 'text' && !part.synthetic).map(part => part.text).join('\n');
-      const text = contextOf(await run(HOST, envelope('chat.message', sessionID, { prompt, model: input.model?.modelID ?? null }), { env }));
+      const recall = contextOf(await run(HOST, envelope('chat.message', sessionID, { prompt, model: input.model?.modelID ?? null }), { env }));
+      const notice = session.notice;
+      session.notice = '';
+      const text = [notice, recall].filter(Boolean).join('\n\n');
       // Recall goes into the person's message as a synthetic part: the model reads it, the mirror and capture skip it.
       if (text) output.parts.push({ id: `${output.message.id.replace(/^msg/, 'prt')}estelle`, sessionID,
         messageID: output.message.id, type: 'text', text, synthetic: true });

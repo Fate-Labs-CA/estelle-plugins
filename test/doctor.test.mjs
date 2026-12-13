@@ -134,3 +134,20 @@ test('doctor with a capture grant and a foreign API URL names the capture proble
   assert.equal(result.code, 1);
   assert(!result.output.includes('synthetic-'));
 });
+
+test('doctor surfaces a cached stale-plugin notice offline without making network calls', async t => {
+  let requests = 0;
+  const server = createServer((_request, response) => { requests++; response.end(); });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  const data = await mkdtemp(join(tmpdir(), 'estelle-doctor-stale-'));
+  t.after(() => rm(data, { recursive: true, force: true }));
+  await mkdir(join(data, 'unauthenticated'), { recursive: true });
+  await writeFile(join(data, 'unauthenticated', 'update-check-claude-code.json'),
+    JSON.stringify({ latest: '9.9.9', checkedAt: Date.now() }));
+  const result = await new Promise(done => execFile(process.execPath, [CLI, 'doctor'],
+    { env: { PATH: process.env.PATH, ESTELLE_PLUGIN_DATA: data, ESTELLE_API_URL: `http://127.0.0.1:${server.address().port}` } },
+    (error, stdout) => done({ code: error?.code ?? 0, json: JSON.parse(stdout) })));
+  assert.equal(requests, 0, 'cached update notice must not trigger network calls');
+  assert.match(result.json.update_notice, /is behind 9\.9\.9/);
+});

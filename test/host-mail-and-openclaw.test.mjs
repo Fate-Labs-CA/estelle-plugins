@@ -228,3 +228,25 @@ test('fx agent profiles follow fx’s own format: a profile.json with fx tool na
   const grounder = await json('plugins/fx/agents/estelle-grounder/profile.json');
   assert.equal(grounder.tools.some(tool => ['write_file', 'edit_file', 'shell'].includes(tool)), false);
 });
+
+test('OpenClaw logs a SessionStart update warning and delivers it once in prependContext without repeating on turn 2', async t => {
+  const stateDir = await mkdtemp(join(tmpdir(), 'estelle-openclaw-upd-'));
+  t.after(() => rm(stateDir, { recursive: true, force: true }));
+  const logged = [];
+  const handlers = new Map();
+  const api = { logger: { warn: text => logged.push(text) }, on: (name, fn) => handlers.set(name, fn) };
+  const notice = 'Estelle plugin 0.0.15 is behind 0.0.31. Run `openclaw plugins install --link ./estelle-plugins/plugins/openclaw-native --force` from a fresh clone, then restart the OpenClaw gateway.';
+  const run = async (_host, payload) => payload.hook_event_name === 'session_start'
+    ? { additionalContext: 'START and identity', warning: notice }
+    : payload.hook_event_name === 'before_prompt_build' ? { additionalContext: 'recalled decision' } : null;
+  activate(api, { run, instructions: 'GUIDE', stateDir, env: {} });
+  const ctx = { sessionId: 'sess-upd', workspaceDir: '/tmp/claw-project' };
+  await handlers.get('session_start')({ sessionId: 'sess-upd' }, ctx);
+  assert.deepEqual(logged, [notice]);
+  const turn1 = await handlers.get('before_prompt_build')({ prompt: 'first' }, ctx);
+  assert.equal(turn1.prependSystemContext, 'GUIDE\n\nSTART and identity', 'update notice must not bloat prependSystemContext');
+  assert.match(turn1.prependContext, /behind 0\.0\.31/);
+  assert.match(turn1.prependContext, /recalled decision/);
+  const turn2 = await handlers.get('before_prompt_build')({ prompt: 'second' }, ctx);
+  assert.equal(turn2.prependContext, 'recalled decision', 'update notice must be delivered once');
+});

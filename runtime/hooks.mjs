@@ -136,7 +136,7 @@ async function recall(n, repo, request, { prompt = n.prompt, session = timelineI
   if (typeof result.recall !== 'string') throw new Error('response_json');
   const degraded = result.degraded === true;
   const text = !result.recall.trim() && degraded
-    ? 'Estelle recall is temporarily unavailable. Retry with estelle_resume or memory_chat.' : result.recall;
+    ? 'Estelle recall is temporarily unavailable. Retry with search_memory, estelle_resume or memory_chat.' : result.recall;
   return { text, degraded };
 }
 
@@ -216,7 +216,7 @@ async function tellOnce({ host, port, n, stateDir, notice }) {
   if (!output) return null;
   await writeJson(marker, { told: true }).catch(() => {});
   console.error(notice);
-  return host === 'claude-code' || host === 'codex' ? { ...output, systemMessage: notice } : output;
+  return ['claude-code', 'codex', 'gemini-cli', 'qwen-code'].includes(host) ? { ...output, systemMessage: notice } : output;
 }
 
 /** The update line, in the one place each host shows its person. ⛔ It adds words and never a decision.
@@ -224,13 +224,13 @@ async function tellOnce({ host, port, n, stateDir, notice }) {
 function withUpdateNotice(host, output, line) {
   if (!line) return output;
   if (host === 'cursor') return { ...output, user_message: line };
-  if (host === 'claude-code' || host === 'codex' || host === 'gemini-cli') return { ...output, systemMessage: line };
-  if (host === 'pi') return { ...output, warning: line };
+  if (host === 'claude-code' || host === 'codex' || host === 'gemini-cli' || host === 'qwen-code') return { ...output, systemMessage: line };
+  if (host === 'pi' || host === 'openclaw') return { ...output, warning: line };
   if (host === 'kimi' || host === 'grok') console.error(line); // stderr is the only place they show a person anything at this event
   return output;
 }
 
-const UI_NOTICE_HOSTS = new Set(['claude-code', 'codex', 'cursor', 'pi', 'gemini-cli']);
+const UI_NOTICE_HOSTS = new Set(['claude-code', 'codex', 'cursor', 'pi', 'gemini-cli', 'qwen-code', 'openclaw']);
 
 /** The warning added to whatever this event already answers. ⛔ It adds words and never a decision: no host is told to stop.
  *  Each host's own field, because each shows a different one. Stderr too, the only place Kimi has at this event. */

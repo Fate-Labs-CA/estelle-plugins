@@ -1,6 +1,7 @@
 // Tell the person once a day when this plugin is behind the release the server advertises (issue #2156).
 // Claude Code does not auto-update a third-party marketplace unless the person turns that on, so an install can sit
 // on an old release unnoticed. Bounded (1.5 s), silent on any failure, and never a decision: it only adds a line.
+import { opendir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VERSION } from './version.mjs';
 import { apiBase, readJson, writeJson } from './io.mjs';
@@ -41,9 +42,11 @@ export function updateSteps(host, latest) {
     case 'qwen-code':
       return 'Pull your estelle-plugins clone, run `qwen extensions install ./estelle-plugins/plugins/qwen`, then restart Qwen Code.';
     case 'gemini-cli':
-      return 'Pull your estelle-plugins clone, run `gemini extensions install ./estelle-plugins/plugins/gemini --consent`, then restart Gemini CLI.';
+      return 'Run `gemini extensions update estelle` (or pull your clone and run `gemini extensions install ./estelle-plugins/plugins/gemini --consent`), then restart Gemini CLI.';
     case 'antigravity':
       return 'Run `agy plugin install https://github.com/Fate-Labs-CA/estelle-plugins` again (or pull your clone and install plugins/antigravity), then start a fresh session.';
+    case 'dsh':
+      return 'Pull your estelle-plugins clone, run `dsh plugin --profile <profile> add "file:$PWD/estelle-plugins/plugins/dsh"`, then restart the profile.';
     case 'opencode':
       return 'Run `opencode plugin @fatelabs/opencode-estelle -g`, then restart OpenCode.';
     case 'hermes':
@@ -94,10 +97,11 @@ export async function updateNotice({ host, stateDir, env = process.env, fetchImp
   const path = join(stateDir, `update-check-${/^[a-z-]+$/.test(host) ? host : 'unknown'}.json`);
   const state = await readJson(path).catch(() => ({}));
   const at = value => (Number.isFinite(value) ? value : 0);
-  if (now - at(state.shownAt) < DAY_MS && state.shownFor === current) return null;
+  const within = (since, span) => since > 0 && now >= since && now - since < span;
+  if (within(at(state.shownAt), DAY_MS) && state.shownFor === current) return null;
   let next = state;
-  let latest = parseVersion(state.latest) && now - at(state.checkedAt) < DAY_MS ? state.latest : null;
-  if (!latest && !(state.failedAt && now - at(state.failedAt) < RETRY_MS)) {
+  let latest = parseVersion(state.latest) && within(at(state.checkedAt), DAY_MS) ? state.latest : null;
+  if (!latest && !within(at(state.failedAt), RETRY_MS)) {
     try { latest = await fetchLatest(host, { env, fetchImpl, timeoutMs }); } catch { latest = null; }
     next = latest ? { ...state, latest, checkedAt: now, failedAt: undefined } : { ...state, failedAt: now };
     await writeJson(path, next).catch(() => {});
@@ -105,4 +109,30 @@ export async function updateNotice({ host, stateDir, env = process.env, fetchImp
   if (!latest || !isBehind(current, latest)) return null;
   await writeJson(path, { ...next, shownAt: now, shownFor: current }).catch(() => {});
   return noticeLine(host, current, latest);
+}
+
+const MAX_CACHE_SCAN = 512;
+
+/** Offline, zero-network summary of any cached stale-plugin notice in `stateDir` (for `doctor`). */
+export async function cachedUpdateStatus({ stateDir, current = VERSION }) {
+  let directory;
+  try { directory = await opendir(stateDir); }
+  catch { return null; }
+  let scanned = 0;
+  let newest = null;
+  for await (const entry of directory) {
+    if (++scanned > MAX_CACHE_SCAN) break;
+    const match = /^update-check-([a-z-]+)\.json$/.exec(entry.name);
+    if (!entry.isFile() || !match) continue;
+    const state = await readJson(join(stateDir, entry.name), MAX_BODY).catch(() => null);
+    if (state && isBehind(current, state.latest)) {
+      const checkedAt = Number.isFinite(state.checkedAt) ? state.checkedAt : 0;
+      if (!newest || checkedAt > newest.checkedAt || (checkedAt === newest.checkedAt && match[1] < newest.host)) {
+        newest = { host: match[1], current, latest: state.latest, checkedAt, notice: noticeLine(match[1], current, state.latest) };
+      }
+    }
+  }
+  if (!newest) return null;
+  const { checkedAt: _checkedAt, ...summary } = newest;
+  return summary;
 }

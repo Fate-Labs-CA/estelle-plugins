@@ -210,3 +210,16 @@ test('an older slow Cursor recall cannot overwrite a newer generation', async t 
   assert.deepEqual(await run({ ...scopedFixture('postToolUse'), generation_id: 'turn-2', tool_name: 'Read',
     tool_input: {}, tool_output: '{}' }), { additional_context: 'new recall' });
 });
+
+test('Cursor StrReplace normalizes to Edit so write-warning and postToolUse reindex see it', async t => {
+  const scopedFixture = await functionalFixture(t);
+  const stateDir = await mkdtemp(join(tmpdir(), 'estelle-cursor-strreplace-'));
+  t.after(() => rm(stateDir, { recursive: true, force: true }));
+  assert.equal(normalize({ ...scopedFixture('preToolUse'), tool_name: 'StrReplace', tool_input: { path: 'a.ts', new_string: 'x' } }).toolName, 'Edit');
+  const ghp = 'ghp_' + 'a'.repeat(30);
+  const warned = await handleHook({ host: 'cursor', stateDir, request: async () => ({}),
+    payload: { ...scopedFixture('preToolUse'), tool_name: 'StrReplace', tool_input: { path: 'a.ts', old_string: 'x', new_string: ghp } } });
+  assert.equal(warned.permission, 'allow');
+  assert.match(warned.user_message, /github token/);
+  assert.ok(!JSON.stringify(warned).includes(ghp));
+});

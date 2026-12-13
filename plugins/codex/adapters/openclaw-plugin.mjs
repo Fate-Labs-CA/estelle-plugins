@@ -60,7 +60,11 @@ export function activate(api, { env = process.env, run = runHook, instructions, 
     session.started ??= hook('session_start', id, ctx).then(output => {
       session.identity = contextOf(output);
       const notice = warningOf(output);
-      if (notice) warn(notice);
+      if (notice) {
+        warn(notice);
+        // Deliver once on the first prompt build instead of pinning it in prependSystemContext on every turn.
+        queue(session, `Estelle plugin notice: tell the person this once, in your first reply. ${notice}`);
+      }
     });
     return session.started;
   };

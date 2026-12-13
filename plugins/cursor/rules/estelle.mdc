@@ -21,7 +21,7 @@ calling it. If you are unsure whether Estelle can do something, call `estelle_do
 | Hand this session off to the cloud | `estelle_move` with `mode: "handoff"` |
 | Check on or steer a cloud session | `estelle_move` with `action: "status"` or `action: "steer"` |
 | Pick up where we left off | `estelle_resume` |
-| What did we decide; what happened last time | `memory_chat`, or `list_sessions` then `get_session` |
+| What did we decide; what happened last time | `search_memory` for fast lookup, `memory_chat` for cross-session synthesis, or `list_sessions` then `get_session` |
 | Does this exist; where is it; who calls it | `verify`, `find_definition`, `locate`, `estelle_grep`, `find_usages` |
 | Review this change | `review` |
 | Check a diff for secrets, injection or vulnerable dependencies | `scan` |
@@ -41,7 +41,7 @@ Estelle records this session's conversation in the background, with credentials 
 can do:
 
 - Before you repeat an investigation, re-ask the person something, or contradict an earlier choice, look it up:
-  `memory_chat` for "what did we decide about X", `list_sessions` when a title or exact words would find it. Recall
+  `search_memory` for a fast read-only lookup of past decisions or conventions, `memory_chat` for "what did we decide about X" across sessions, and `list_sessions` when a title or exact words would find it. Recall
   that Estelle's hook already put in your context came from memory; use it, and say it came from Estelle.
 - Say a decision, a fix and its cause, or a constraint plainly in your reply when it is settled. What you write in the
   reply is what gets remembered. Do not state a proposal the person has not accepted as if it were decided.

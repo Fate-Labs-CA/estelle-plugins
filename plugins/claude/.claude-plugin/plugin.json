@@ -6,7 +6,7 @@
   "author": {
     "name": "Fate Labs"
   },
-  "repository": "https://github.com/uqeu/estelle-plugins",
+  "repository": "https://github.com/Fate-Labs-CA/estelle-plugins",
   "hooks": "./hooks/hooks.json",
   "mcpServers": "./.mcp.json"
 }

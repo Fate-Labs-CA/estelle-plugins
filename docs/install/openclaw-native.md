@@ -45,6 +45,10 @@ Where text can go: OpenClaw's `after_tool_call` and `agent_end` return nothing t
 and a write warning wait for the next `before_prompt_build`, and reach the model there, not inside the tool result as on
 Claude Code.
 
+## Update
+
+OpenClaw does not update this plugin for you. Pull your `estelle-plugins` clone, run `openclaw plugins install --link ./estelle-plugins/plugins/openclaw-native --force`, then restart the OpenClaw gateway. Estelle checks once a day, at the start of a session, whether a newer release exists and logs a notice plus mentions it once when yours is behind (`ESTELLE_PLUGIN_UPDATE_CHECK=0` turns the check off).
+
 ## Not done
 
 - Subagent start and stop (`subagent_spawned` and `subagent_ended` exist; child capture and supervision are not wired).

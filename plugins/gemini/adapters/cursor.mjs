@@ -6,6 +6,8 @@ const EVENTS = Object.freeze({ sessionStart: 'SessionStart', sessionEnd: 'Sessio
   preCompact: 'PreCompact', stop: 'Stop' });
 export const HOOK_EVENTS = Object.freeze(Object.keys(EVENTS));
 const CONTEXT_EVENTS = new Set(['SessionStart', 'PostToolUse', 'PostToolUseFailure']);
+// Cursor's edit tool is StrReplace; map it to Edit so write-warning and PostToolUse reindex see it.
+const TOOLS = Object.freeze({ StrReplace: 'Edit' });
 const optionalText = (value, name) => {
   if (value != null && typeof value !== 'string') throw new TypeError(`Cursor ${name} must be text`);
   return value ?? null;
@@ -44,7 +46,8 @@ export function normalize(payload) {
     turnId: optionalText(payload.generation_id, 'generation_id'),
     transcriptPath: optionalText(payload.transcript_path, 'transcript_path'),
     agentTranscriptPath: optionalText(payload.agent_transcript_path, 'agent_transcript_path'),
-    prompt: optionalText(payload.prompt, 'prompt'), toolName, toolInput: payload.tool_input ?? null,
+    prompt: optionalText(payload.prompt, 'prompt'), toolName: toolName ? TOOLS[toolName] ?? toolName : null,
+    toolInput: payload.tool_input ?? null,
     toolResponse: response, toolUseId: optionalText(payload.tool_use_id, 'tool_use_id'),
     model: optionalText(payload.model_id ?? payload.model, 'model'),
     // user_email identifies a Cursor account, never an authenticated Estelle owner.

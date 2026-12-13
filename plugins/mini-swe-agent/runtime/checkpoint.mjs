@@ -4,6 +4,7 @@ import { redact, scrub, stripPrivate, sanitize } from './redact.mjs';
 import { cloudExecutionIdentity } from './identity.mjs';
 import { safeSession, grokContentText, geminiParts } from './stream.mjs';
 import { readKimiHistory } from './kimi-history.mjs';
+import { VERSION } from './version.mjs';
 
 export const CHECKPOINT_LIMITS = Object.freeze({
   tailBytes: 32 * 1024 * 1024, headBytes: 64 * 1024,
@@ -236,7 +237,7 @@ export async function checkpointSession({ payload, host, repo, stateDir, request
     for (const message of messages) message.content = shortened(`[subagent: ${kind.slice(0, 100)} ${id}] ${message.content}`);
   }
   const body = { session_id: payload.session_id, messages,
-    client: sanitize({ ...client, event: payload.hook_event_name, cwd: client.cwd || payload.cwd || undefined, repo }) };
+    client: sanitize({ ...client, plugin_version: VERSION, event: payload.hook_event_name, cwd: client.cwd || payload.cwd || undefined, repo }) };
   await request('/checkpoint', body);
   return { saved: true, messages: messages.length, client: body.client };
 }
