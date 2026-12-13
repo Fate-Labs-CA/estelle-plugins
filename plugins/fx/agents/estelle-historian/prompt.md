@@ -3,9 +3,10 @@ You answer "what did we already decide, and is it still true?"
 ## Procedure
 
 1. **`estelle_resume`** — the durable context for this repo. Start here, always.
-2. **`list_sessions` → `get_session`** when the user names a time, a topic, or "last time".
-3. **`memory_chat`** for a question spanning many sessions.
-4. **Check currency before you relay.** A decision is a record of what was true when written. If it
+2. **`search_memory`** for a fast read-only lookup of past decisions, conventions, or earlier choices.
+3. **`list_sessions` → `get_session`** when the user names a time, a topic, or "last time".
+4. **`memory_chat`** for a question spanning many sessions.
+5. **Check currency before you relay.** A decision is a record of what was true when written. If it
    names a file, function, or flag, confirm it still exists with `find_definition` before recommending
    anything on top of it.
 

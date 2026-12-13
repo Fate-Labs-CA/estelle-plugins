@@ -665,9 +665,10 @@ export async function sendBatch(request, session, events, host) {
   throw new Error('event isolation exhausted its bound');
 }
 
-async function spoolBatch(dir, session, events) {
+async function spoolBatch(dir, session, events, host) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  const body = JSON.stringify({ session_id: session, events });
+  const record = { session_id: session, ...(host ? { host } : {}), events };
+  const body = JSON.stringify(record);
   const hash = createHash('sha256').update(body).digest('hex');
   const path = join(dir, `${hash}.json`);
   try { await stat(path); return; } catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -675,7 +676,7 @@ async function spoolBatch(dir, session, events) {
   let bytes = Buffer.byteLength(body);
   for (const file of files) bytes += (await stat(file)).size;
   if (files.length >= LIMITS.spoolFiles || bytes > LIMITS.spoolBytes) throw new Error('stream spool is full; transcript cursor retained');
-  await saveJson(path, { session_id: session, events });
+  await saveJson(path, record);
 }
 
 async function drainSpool(dir, request) {
@@ -686,7 +687,7 @@ async function drainSpool(dir, request) {
     const record = await readJson(file, null, LIMITS.batchBytes + 2048);
     if (!record || !Array.isArray(record.events) || !string(record.session_id)) throw new Error('invalid stream spool record');
     try {
-      const result = await sendBatch(request, record.session_id, record.events);
+      const result = await sendBatch(request, record.session_id, record.events, typeof record.host === 'string' ? record.host : undefined);
       associationIncomplete ||= result.association_partial === true;
       await unlink(file);
       replayed += record.events.length;
@@ -869,7 +870,7 @@ export async function streamSession({ payload, host, repo, stateDir, request, no
     }
     catch (error) {
       if (retryable(error)) {
-        for (const remaining of batches.slice(index)) await spoolBatch(spoolDir, timeline, remaining);
+        for (const remaining of batches.slice(index)) await spoolBatch(spoolDir, timeline, remaining, host);
       }
       // Spooling preserves the failed batch across transcript deletion; only server ACK advances cursor.
       await saveJson(statePath, { ...state, last_error: 'stream upload pending', invalid_lines: invalid });

@@ -137,10 +137,50 @@ test('the memory guidance reaches every host as one authored section', async () 
   const root = join(import.meta.dirname, '..');
   const map = await readFile(join(root, 'intent-map.md'), 'utf8');
   assert.match(map, /## Memory/);
-  for (const word of ['<private>', '`memory_chat`', '`list_sessions`', 'repeat an investigation', 'What you write in the\n  reply is what gets remembered'.replace('\n  ', ' ')]) {
+  for (const word of ['<private>', '`search_memory`', '`memory_chat`', '`list_sessions`', 'repeat an investigation', 'What you write in the\n  reply is what gets remembered'.replace('\n  ', ' ')]) {
     assert.ok(map.replace(/\s+/g, ' ').includes(word.replace(/\s+/g, ' ')), word);
   }
-  for (const host of ['claude', 'codex', 'cursor', 'grok', 'kimi', 'qwen', 'gemini', 'opencode', 'pi', 'hermes', 'dsh']) {
-    assert.ok((await readFile(join(root, 'plugins', host, 'instructions.md'), 'utf8')).includes('## Memory'), host);
+  for (const host of ['claude', 'codex', 'cursor', 'grok', 'kimi', 'qwen', 'gemini', 'antigravity', 'opencode', 'pi', 'hermes', 'dsh', 'openclaw', 'openclaw-native', 'fx']) {
+    const file = host === 'antigravity' ? join(root, 'plugins', host, 'rules', 'AGENTS.md') : join(root, 'plugins', host, 'instructions.md');
+    const content = await readFile(file, 'utf8');
+    assert.ok(content.includes('## Memory'), host);
+    assert.ok(content.includes('`search_memory`'), `${host} missing search_memory guidance`);
+  }
+  const historian = await readFile(join(root, 'agent-sources', 'estelle-historian.md'), 'utf8');
+  assert.ok(historian.includes('mcp__Estelle__search_memory') && historian.includes('mcp__plugin_estelle_Estelle__search_memory'));
+  const { DIRECT_TOOLS } = await import('../adapters/pi-extension.mjs');
+  assert.ok(DIRECT_TOOLS.includes('search_memory'), 'Pi exposes search_memory directly without tool_search');
+});
+
+test('all 13 hook-bearing hosts scrub <private>, ask for kinds:["memory"], and deliver recalled memory', async t => {
+  const f = await fixture(t);
+  const cases = [
+    ['claude-code', { session_id: 'p-claude', cwd: f.root, hook_event_name: 'UserPromptSubmit', transcript_path: null, prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['codex', { session_id: 'p-codex', cwd: f.root, hook_event_name: 'UserPromptSubmit', transcript_path: null, turn_id: 't1', model: 'm', permission_mode: 'default', prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['kimi', { session_id: 'p-kimi', cwd: f.root, hook_event_name: 'UserPromptSubmit', prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['qwen-code', { session_id: 'p-qwen', cwd: f.root, hook_event_name: 'UserPromptSubmit', transcript_path: null, prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['gemini-cli', { session_id: 'p-gemini', cwd: f.root, hook_event_name: 'BeforeAgent', transcript_path: '', prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['antigravity', { conversationId: 'p-agy', workspacePaths: [f.root], hook_event_name: 'PreInvocation', invocationNum: 1, lastUserInput: 'why pgvector? <private>secret</private>' }, null],
+    ['opencode', { session_id: 'p-oc', cwd: f.root, hook_event_name: 'chat.message', prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['pi', { session_id: 'p-pi', cwd: f.root, hook_event_name: 'before_agent_start', prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['hermes', { session_id: 'p-hermes', cwd: f.root, hook_event_name: 'pre_llm_call', prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['dsh', { session_id: 'p-dsh', cwd: f.root, hook_event_name: 'UserPromptSubmit', prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['openclaw', { session_id: 'p-claw', cwd: f.root, hook_event_name: 'before_prompt_build', prompt: 'why pgvector? <private>secret</private>' }, null],
+    ['cursor', { conversation_id: 'p-cursor', generation_id: 'g1', workspace_roots: [f.root], hook_event_name: 'beforeSubmitPrompt', prompt: 'why pgvector? <private>secret</private>' },
+      { conversation_id: 'p-cursor', generation_id: 'g1', workspace_roots: [f.root], hook_event_name: 'postToolUse', tool_name: 'Read', tool_input: {}, tool_output: '{}' }],
+    ['grok', { sessionId: 'p-grok', promptId: 'g1', cwd: f.root, hookEventName: 'UserPromptSubmit', prompt: 'why pgvector? <private>secret</private>' },
+      { sessionId: 'p-grok', promptId: 'g1', cwd: f.root, hookEventName: 'PreToolUse', toolName: 'Read', toolInput: {} }],
+  ];
+  for (const [host, first, followUp] of cases) {
+    const { calls, request } = spy();
+    const out1 = await handleHook({ host, payload: first, stateDir: join(f.stateDir, host), request });
+    const search = calls.find(call => call.route === '/search');
+    assert.ok(search, `${host}: must call /search`);
+    assert.deepEqual(search.body.kinds, ['memory'], host);
+    assert.equal(search.body.code, false, host);
+    assert.equal(search.body.query, 'why pgvector? [private]', host);
+    assert.ok(!JSON.stringify(calls).includes('secret'), `${host}: private span leaked`);
+    const delivered = followUp ? await handleHook({ host, payload: followUp, stateDir: join(f.stateDir, host), request }) : out1;
+    assert.match(JSON.stringify(delivered), /pgvector, not Pinecone/, `${host}: recalled memory not delivered`);
   }
 });

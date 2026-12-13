@@ -67,6 +67,10 @@ Estelle's model door works as a custom provider. Add this to `$DSH_HOME/profiles
     model: axiom
 ```
 
+## Update
+
+DeepSeek Harness does not update this plugin for you. Pull your `estelle-plugins` clone, run `dsh plugin --profile <profile> add "file:$PWD/estelle-plugins/plugins/dsh"`, then restart the profile. Estelle checks once a day, at the start of a session, whether a newer release exists and tells the model to mention it once when yours is behind (`ESTELLE_PLUGIN_UPDATE_CHECK=0` turns the check off).
+
 ## Copy/paste setup prompt
 
 ```text

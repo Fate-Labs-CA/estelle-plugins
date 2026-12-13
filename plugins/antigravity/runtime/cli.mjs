@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { launchCredential } from './auth.mjs';
 import { apiBase, apiClient, errorCode, MAX_JSON_BYTES, readJson, recordStatus, stateDirectory } from './io.mjs';
 import { checkKey, KEY_MESSAGES } from './key-check.mjs';
+import { cachedUpdateStatus } from './update-check.mjs';
 import { VERSION } from './version.mjs';
 
 async function readInput() {
@@ -41,10 +42,13 @@ async function doctor() {
   let captureError;
   try { capture = await captureHookContext(); } catch (error) { captureError = errorCode(error); }
   if (capture) {
+    const dir = stateDirectory(process.env, capture.partition);
+    const stale = await cachedUpdateStatus({ stateDir: dir }).catch(() => null);
     console.log(JSON.stringify({ version: VERSION, node: process.version, api,
       credential: 'capture_scoped', capture_auth: 'configured_not_probed', mcp_auth: 'not_probed',
       hook_execution: 'not_observed', automatic_pr_verification: 'not_available', work_metrics: 'not_available',
-      status: await status(stateDirectory(process.env, capture.partition)) }, null, 2));
+      ...(stale ? { update_notice: stale.notice } : {}),
+      status: await status(dir) }, null, 2));
     return;
   }
   const keyPresent = Boolean(process.env.ESTELLE_API_KEY);
@@ -53,11 +57,14 @@ async function doctor() {
   // Only the Codex package asks Codex: nothing else should start an app-server on this machine.
   const codexHooks = existsSync(new URL('../.codex-plugin/plugin.json', import.meta.url))
     ? await (await import('./codex-trust.mjs')).codexHookTrust() : undefined;
+  const dir = stateDirectory();
+  const stale = await cachedUpdateStatus({ stateDir: dir }).catch(() => null);
   console.log(JSON.stringify({ version: VERSION, node: process.version, api,
     credential: keyPresent ? 'environment' : 'missing', ...(captureError ? { capture_auth: captureError } : {}), key_check: keyCheck,
     ...(KEY_MESSAGES[keyCheck] ? { key_message: KEY_MESSAGES[keyCheck] } : {}),
     ...(codexHooks ? { codex_hooks: codexHooks } : {}),
-    status: await status(stateDirectory()) }, null, 2));
+    ...(stale ? { update_notice: stale.notice } : {}),
+    status: await status(dir) }, null, 2));
   // As with the key: not being able to tell that hooks will run is not a pass.
   if (keyCheck !== 'accepted' || (codexHooks && codexHooks.status !== 'trusted')) process.exitCode = 1;
 }
