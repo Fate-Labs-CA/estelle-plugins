@@ -1,6 +1,6 @@
 {
   "name": "estelle",
-  "version": "0.0.31",
+  "version": "0.0.32",
   "description": "Fate Labs Estelle: Estelle MCP, memory and session hooks for coding agents.",
   "mcpServers": {
     "Estelle": {
